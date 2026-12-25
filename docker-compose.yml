@@ -1,0 +1,15 @@
+services:
+  redis:
+    build: .
+    ports:
+      - "127.0.0.1:6379:6379" # local machine only: there is no password
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  redis-data:

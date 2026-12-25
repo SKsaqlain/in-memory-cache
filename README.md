@@ -29,3 +29,9 @@ curl -X DELETE localhost:8000/keys/name
 ```
 
 Leave out `ttl` to keep the key until you delete it.
+
+## Sample database
+
+```sh
+.venv/bin/python seed_db.py   # creates (or rebuilds) shop.db
+```

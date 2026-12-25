@@ -17,3 +17,15 @@ docker compose up -d --build --wait   # start Redis
 docker compose exec redis redis-cli   # interactive Redis shell
 docker compose down                   # stop (add -v to also delete the data)
 ```
+
+## API
+
+```sh
+.venv/bin/uvicorn api:app --reload    # interactive docs at http://localhost:8000/docs
+
+curl -X PUT localhost:8000/keys/name -H 'Content-Type: application/json' -d '{"value": "redis", "ttl": 120}'
+curl localhost:8000/keys/name
+curl -X DELETE localhost:8000/keys/name
+```
+
+Leave out `ttl` to keep the key until you delete it.

@@ -1,0 +1,65 @@
+# Three-primary Redis Cluster for local learning (no replicas, so no failover).
+# All nodes share node1's network, so 127.0.0.1:700x is valid both between
+# the nodes and from your machine.
+# The bus ports (17001-17003) are unauthenticated but not published to the host.
+name: redis-cluster
+
+x-node: &node
+  build: .
+  healthcheck: &health
+    test: ["CMD", "redis-cli", "-p", "7001", "ping"]
+    interval: 2s
+    timeout: 3s
+    retries: 10
+
+services:
+  node1:
+    <<: *node
+    command: >-
+      redis-server --port 7001 --cluster-enabled yes --cluster-announce-ip 127.0.0.1
+      --protected-mode no --appendonly yes
+      --cluster-bus-port-protected-mode no
+    ports: # local machine only: there is no password
+      - "127.0.0.1:7001:7001"
+      - "127.0.0.1:7002:7002"
+      - "127.0.0.1:7003:7003"
+
+  node2:
+    <<: *node
+    command: >-
+      redis-server --port 7002 --cluster-enabled yes --cluster-announce-ip 127.0.0.1
+      --protected-mode no --appendonly yes
+      --cluster-bus-port-protected-mode no
+    network_mode: "service:node1"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "redis-cli", "-p", "7002", "ping"]
+
+  node3:
+    <<: *node
+    command: >-
+      redis-server --port 7003 --cluster-enabled yes --cluster-announce-ip 127.0.0.1
+      --protected-mode no --appendonly yes
+      --cluster-bus-port-protected-mode no
+    network_mode: "service:node1"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "redis-cli", "-p", "7003", "ping"]
+
+  init: # joins the nodes into a cluster once, then exits
+    build: .
+    network_mode: "service:node1"
+    depends_on:
+      node1: { condition: service_healthy }
+      node2: { condition: service_healthy }
+      node3: { condition: service_healthy }
+    command:
+      - sh
+      - -c
+      - |
+        if redis-cli -p 7001 cluster info | grep -q cluster_state:ok; then
+          echo "cluster already created"
+        else
+          redis-cli --cluster create 127.0.0.1:7001 127.0.0.1:7002 127.0.0.1:7003 \
+            --cluster-replicas 0 --cluster-yes
+        fi
